@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wealth Insights Reporting – Index</title>
+<style>
+  :root{
+    --bg:#f4f6fa; --card:#fff; --text:#1c2333; --muted:#6b7488; --line:#e3e7ef;
+    --a:#1f4fd8; --accent:#0b2a6f; --soft:#eaf0ff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1420; --card:#171d2c; --text:#e8ecf6; --muted:#97a1b8; --line:#2a3249;
+      --a:#6b93ff; --accent:#9db6ff; --soft:#1d2744;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+  header{background:var(--accent);color:#fff;padding:44px 24px 52px}
+  @media (prefers-color-scheme: dark){header{background:#13204a;color:#e8ecf6}}
+  .wrap{max-width:980px;margin:0 auto}
+  header h1{margin:0 0 8px;font-size:30px}
+  header p{margin:0;max-width:640px;opacity:.9}
+  .cta{display:inline-block;margin-top:22px;background:#fff;color:#0b2a6f;font-weight:700;text-decoration:none;padding:12px 22px;border-radius:10px}
+  .cta:hover{opacity:.92}
+  main{max-width:980px;margin:-24px auto 60px;padding:0 24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-bottom:18px}
+  .card h2{margin:0 0 4px;font-size:17px;color:var(--accent)}
+  .card > p.sub{margin:0 0 14px;color:var(--muted);font-size:13px}
+  .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+  .tile{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:12px;padding:14px;transition:.15s}
+  a.tile:hover{border-color:var(--a);background:var(--soft)}
+  .tile b{display:block;margin-bottom:2px}
+  .tile span{color:var(--muted);font-size:13px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;color:var(--a);background:var(--soft);padding:2px 8px;border-radius:99px;margin-bottom:8px}
+  ol.steps{margin:0;padding-left:0;list-style:none;counter-reset:s}
+  ol.steps li{counter-increment:s;display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+  ol.steps li:last-child{border:0}
+  ol.steps li::before{content:counter(s);flex:0 0 28px;height:28px;border-radius:50%;background:var(--a);color:#fff;font-weight:700;display:grid;place-items:center;font-size:13px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--muted);font-size:12px}
+  code{background:var(--soft);padding:1px 6px;border-radius:5px;font-size:13px}
+  .note{font-size:13px;color:var(--muted);margin:12px 0 0}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding-bottom:30px}
+  nav.toc{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+  nav.toc a{font-size:13px;text-decoration:none;color:var(--text);border:1px solid var(--line);background:var(--card);padding:6px 12px;border-radius:99px}
+  nav.toc a:hover{border-color:var(--a);color:var(--a)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Wealth Insights Reporting</h1>
+    <p>Upload the request form and content tracker CSVs, filter by date and platform, and compare published content between periods, such as last year vs this year.</p>
+    <a class="cta" href="Website_Request_Report.html">Open the Website Request Report →</a>
+  </div>
+</header>
+
+<main>
+  <nav class="toc">
+    <a href="#files">Files</a>
+    <a href="#start">Quick start</a>
+    <a href="#inside">What the report shows</a>
+    <a href="#rules">How counting works</a>
+  </nav>
+
+  <section class="card" id="files">
+    <h2>Files</h2>
+    <p class="sub">Keep these in the same folder so the links below work.</p>
+    <div class="grid">
+      <a class="tile" href="Website_Request_Report.html">
+        <span class="tag">MAIN TOOL</span>
+        <b>Website Request Report</b>
+        <span>Interactive HTML report. Works offline in your browser (the chart library loads online).</span>
+      </a>
+      <a class="tile" href="Wealth_Insights_2025_Combined.xlsx">
+        <span class="tag">EXCEL</span>
+        <b>2025 Combined workbook</b>
+        <span>All 2025 items from both sources with a monthly summary.</span>
+      </a>
+      <a class="tile" href="WebsiteRequestReport.bas">
+        <span class="tag">OPTIONAL</span>
+        <b>Excel macro (.bas)</b>
+        <span>VBA version of the report for the Request Form CSV only.</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="card" id="start">
+    <h2>Quick start</h2>
+    <p class="sub">About a minute from files to comparison.</p>
+    <ol class="steps">
+      <li><div><b>Open the report</b><br><span style="color:var(--muted)">Click “Open the Website Request Report” above.</span></div></li>
+      <li><div><b>Upload both CSVs</b><br><span style="color:var(--muted)">Select <code>Metrobank_Website_Request_Form.csv</code> and <code>Wealth_Insights_Content_Tracker_2025_.csv</code> together. The report detects which is which. You can add the second later with “+ Add / replace a CSV”.</span></div></li>
+      <li><div><b>Set your filters</b><br><span style="color:var(--muted)">Choose the date field, Platform, Source file, Request Type, Status, Business Unit, assignee, or search a title.</span></div></li>
+      <li><div><b>Pick the periods</b><br><span style="color:var(--muted)">Use a preset (this year vs last year, month vs month, quarter vs quarter) or enter Period A and Period B dates.</span></div></li>
+      <li><div><b>Export</b><br><span style="color:var(--muted)">Use “Export summary CSV” or “Print / Save PDF” at the top right.</span></div></li>
+    </ol>
+  </section>
+
+  <section class="card" id="inside">
+    <h2>What the report shows</h2>
+    <p class="sub">Sections appear in this order on the report page.</p>
+    <table>
+      <tr><th style="width:32%">Section</th><th>What you get</th></tr>
+      <tr><td><b>Files loaded</b></td><td>Rows, Completed count, and date coverage of each file, with the combined total.</td></tr>
+      <tr><td><b>Filters and periods</b></td><td>Date field, Platform, Source, Request Type, Status, Business Unit, assignee, title search, and Period A vs Period B.</td></tr>
+      <tr><td><b>Summary</b></td><td>Total published, split by Request Form and Content Tracker, unique titles, average per day, with % change.</td></tr>
+      <tr><td><b>Monthly trend</b></td><td>Bar chart comparing the two periods month by month.</td></tr>
+      <tr><td><b>Breakdown</b></td><td>Tables by Platform, Source, Request Type, Business Unit, assignee, and Status.</td></tr>
+      <tr><td><b>Content series</b></td><td>Counts grouped by page title, such as The GIST, Investment Ideas, Stock Watch.</td></tr>
+      <tr><td><b>Records</b></td><td>The individual items in Period A (first 500 shown).</td></tr>
+    </table>
+  </section>
+
+  <section class="card" id="rules">
+    <h2>How counting works</h2>
+    <p class="sub">So the numbers match what you expect.</p>
+    <table>
+      <tr><th style="width:32%">Source</th><th>Rule</th></tr>
+      <tr><td><b>Request Form</b></td><td>Counts rows with Status = <code>Completed</code> by Target Published Date (Apr 14, 2025 onward).</td></tr>
+      <tr><td><b>Content Tracker</b></td><td>Counts rows with Status = <code>Published</code> as Completed, by Target Date of Publication (Jan 2 – Apr 11, 2025).</td></tr>
+      <tr><td><b>Both files</b></td><td>Totals are added together. If the files ever overlap in dates, the report warns that some items may be counted twice.</td></tr>
+    </table>
+    <p class="note">Tracker rows have no Request Type, Business Unit or assignee, so they appear as “Tracker (legacy)” and “(Tracker history)” and drop out if you filter on those fields.</p>
+  </section>
+</main>
+
+<footer>Wealth Insights reporting · all processing happens in your browser</footer>
+</body>
+</html>

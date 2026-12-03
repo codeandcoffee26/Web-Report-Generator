@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Website Request Report Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#f4f6fa; --card:#fff; --text:#1c2333; --muted:#6b7488; --line:#e3e7ef;
+    --a:#1f4fd8; --b:#f59e0b; --good:#16a34a; --bad:#dc2626; --accent:#0b2a6f;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0f1420; --card:#171d2c; --text:#e8ecf6; --muted:#97a1b8; --line:#2a3249;
+      --a:#6b93ff; --b:#fbbf24; --good:#4ade80; --bad:#f87171; --accent:#9db6ff;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+  header{padding:18px 28px;background:var(--card);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  header h1{margin:0;font-size:20px;color:var(--accent)}
+  header small{color:var(--muted)}
+  main{max-width:1280px;margin:0 auto;padding:22px 28px 60px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
+  .card h2{margin:0 0 12px;font-size:15px}
+  #drop{border:2px dashed var(--line);border-radius:12px;padding:46px 20px;text-align:center;cursor:pointer;color:var(--muted);transition:.15s}
+  #drop.over,#drop:hover{border-color:var(--a);color:var(--a)}
+  #drop b{display:block;font-size:17px;color:var(--text);margin-bottom:6px}
+  .grid{display:grid;gap:14px}
+  .filters{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;font-weight:600}
+  select,input[type=date]{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit}
+  .periods{grid-template-columns:1fr 1fr}
+  .pbox{border-left:4px solid var(--a);padding-left:12px}
+  .pbox.b{border-color:var(--b)}
+  .pbox .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pbox h3{margin:0 0 8px;font-size:13px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid var(--line);border-radius:99px;font-size:12px;cursor:pointer;user-select:none}
+  .chip input{margin:0}
+  .chip.on{background:color-mix(in srgb,var(--a) 14%,transparent);border-color:var(--a)}
+  .btn{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;font:inherit}
+  .btn.primary{background:var(--a);border-color:var(--a);color:#fff}
+  .btns{display:flex;gap:8px;flex-wrap:wrap}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+  .kpi .l{color:var(--muted);font-size:12px;font-weight:600}
+  .kpi .v{display:flex;gap:14px;align-items:baseline;margin:6px 0}
+  .kpi .v span{font-size:26px;font-weight:700}
+  .kpi .v .a{color:var(--a)} .kpi .v .b{color:var(--b)}
+  .delta{font-weight:600;font-size:13px}
+  .up{color:var(--good)} .down{color:var(--bad)} .flat{color:var(--muted)}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  th{font-size:12px;color:var(--muted)}
+  .tables{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}
+  .chartwrap{position:relative;height:340px}
+  .note{background:color-mix(in srgb,var(--b) 15%,transparent);border:1px solid var(--b);border-radius:8px;padding:8px 12px;margin-bottom:14px;font-size:13px}
+  .hidden{display:none}
+  .bar{height:6px;border-radius:3px;background:var(--a);display:inline-block;vertical-align:middle}
+  .bar.b{background:var(--b)}
+  @media(max-width:700px){.periods{grid-template-columns:1fr}main{padding:14px}}
+  @media print{header .btns,#setup,.noprint{display:none!important}body{background:#fff}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Website Request Report Generator</h1>
+    <small>Upload the request form CSV → filter dates → compare periods (e.g. last year vs this year)</small>
+  </div>
+  <div class="btns noprint">
+    <button class="btn" id="btnNew" onclick="resetAll()" style="display:none">Upload another file</button>
+    <button class="btn" id="btnCsv" onclick="exportCsv()" style="display:none">Export summary CSV</button>
+    <button class="btn primary" id="btnPrint" onclick="window.print()" style="display:none">Print / Save PDF</button>
+  </div>
+</header>
+
+<main>
+  <div id="upload" class="card">
+    <div id="drop">
+      <b>Drop your CSV files here or click to browse</b>
+      Select <u>both</u>: the Website Request Form CSV and the Content Tracker 2025 CSV (you can also add the second one later).<br>
+      Processed in your browser, nothing is uploaded.
+    </div>
+    <input type="file" id="file" accept=".csv,text/csv" multiple class="hidden">
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="card" id="sources">
+      <h2>Files loaded</h2>
+      <div id="srcInfo"></div>
+      <div class="btns noprint" style="margin-top:10px">
+        <button class="btn" onclick="$('addFile').click()">+ Add / replace a CSV</button>
+        <input type="file" id="addFile" accept=".csv,text/csv" multiple class="hidden">
+      </div>
+    </div>
+
+    <div class="card" id="setup">
+      <h2>1 · Filters</h2>
+      <div class="grid filters">
+        <div><label>Date field to report on</label>
+          <select id="dateField"></select></div>
+        <div><label>Platform</label><div class="chips" id="fPlatform"></div></div>
+        <div><label>Source file</label><div class="chips" id="fSource"></div></div>
+        <div><label>Request Type</label><div class="chips" id="fType"></div></div>
+        <div><label>Status (counted as "published")</label><div class="chips" id="fStatus"></div></div>
+        <div><label>Business Unit</label><select id="fBU"></select></div>
+        <div><label>Assigned To</label><select id="fAssignee"></select></div>
+        <div><label>Search page title</label><input id="fSearch" type="search" placeholder="e.g. GIST, Peso GS…" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit"></div>
+      </div>
+
+      <h2 style="margin-top:20px">2 · Periods to compare</h2>
+      <div class="btns" style="margin-bottom:12px">
+        <button class="btn" onclick="preset('ytd')">This year vs last year (YTD)</button>
+        <button class="btn" onclick="preset('fullyear')">Full year vs full year</button>
+        <button class="btn" onclick="preset('month')">This month vs last month</button>
+        <button class="btn" onclick="preset('quarter')">This quarter vs last quarter</button>
+        <button class="btn" onclick="preset('same_month_ly')">This month vs same month last year</button>
+      </div>
+      <div class="grid periods">
+        <div class="pbox"><h3 style="color:var(--a)">Period A (current)</h3>
+          <div class="row"><div><label>From</label><input type="date" id="aFrom"></div><div><label>To</label><input type="date" id="aTo"></div></div></div>
+        <div class="pbox b"><h3 style="color:var(--b)">Period B (compare against)</h3>
+          <div class="row"><div><label>From</label><input type="date" id="bFrom"></div><div><label>To</label><input type="date" id="bTo"></div></div></div>
+      </div>
+      <p id="dataRange" style="color:var(--muted);margin:12px 0 0;font-size:12px"></p>
+    </div>
+
+    <div id="report">
+      <div id="warn"></div>
+      <div class="card"><h2>Summary</h2><div class="grid kpis" id="kpis"></div></div>
+      <div class="card"><h2>Monthly trend</h2><div class="chartwrap"><canvas id="trend"></canvas></div></div>
+      <div class="card"><h2>Breakdown</h2><div class="grid tables" id="tables"></div></div>
+      <div class="card"><h2>Content series (grouped by page title)</h2><div id="series"></div></div>
+      <div class="card"><h2>Records in Period A <small style="color:var(--muted);font-weight:400" id="recCount"></small></h2>
+        <div style="max-height:420px;overflow:auto"><table id="records"></table></div></div>
+    </div>
+  </div>
+</main>
+
+<script>
+/* ---------- CSV parsing (handles quotes, commas, multi-line cells, BOM) ---------- */
+function parseCSV(text){
+  if(text.charCodeAt(0)===0xFEFF) text=text.slice(1);
+  const rows=[];let row=[],cell='',q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){
+      if(c==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else q=false; }
+      else cell+=c;
+    } else if(c==='"') q=true;
+    else if(c===','){row.push(cell);cell='';}
+    else if(c==='\n'||c==='\r'){
+      if(c==='\r'&&text[i+1]==='\n') i++;
+      row.push(cell);cell='';
+      if(row.length>1||row[0]!=='') rows.push(row);
+      row=[];
+    } else cell+=c;
+  }
+  if(cell!==''||row.length){row.push(cell);rows.push(row);}
+  if(!rows.length) return [];
+  const head=rows.shift().map(h=>h.trim());
+  return rows.map(r=>{const o={};head.forEach((h,i)=>{if(h) o[h]=(r[i]??'').trim();});return o;});
+}
+// Excel-saved CSVs are often Windows-1252, SharePoint exports are UTF-8
+function decodeBuf(buf){
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(buf);}
+  catch(e){return new TextDecoder('windows-1252').decode(buf);}
+}
+
+/* ---------- Helpers ---------- */
+function parseDate(s){
+  if(!s) return null;
+  const m=String(s).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+  if(!m) return null;
+  let y=+m[3]; if(y<100) y+=2000;
+  const d=new Date(y,+m[1]-1,+m[2]);
+  return isNaN(d)?null:d;
+}
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const fromIso=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d);};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtD=d=>MON[d.getMonth()]+' '+d.getDate()+', '+d.getFullYear();
+const mdy=d=>(d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear();
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=id=>document.getElementById(id);
+const normBU=s=>(s||'(blank)').replace(/[–—]/g,'-').replace(/\s*-\s*/g,' - ').trim();
+function parseAssignees(s){
+  if(!s) return ['(unassigned)'];
+  try{const a=JSON.parse(s);if(Array.isArray(a)&&a.length) return a.map(x=>String(x).trim());}catch(e){}
+  return [s.replace(/[\[\]"]/g,'').trim()||'(unassigned)'];
+}
+function seriesOf(title){
+  let t=(title||'').trim();
+  if(/^the gist|^gist/i.test(t)) return 'The GIST';
+  if(/^bond page/i.test(t)) return 'Bond Page';
+  if(/^stock watch/i.test(t)) return 'Stock Watch';
+  if(/^investment ideas/i.test(t)) return 'Investment Ideas';
+  const i=t.indexOf(':');
+  if(i>0&&i<40) return t.slice(0,i).trim();
+  return 'Other / one-off articles';
+}
+
+/* ---------- State ---------- */
+const SRC={form:[],tracker:[]};          // parsed rows per source file
+const INFO={form:null,tracker:null};     // notes about each file
+let DATA=[],chart=null,lastSummary=null,appReady=false;
+const SRC_FORM='Request Form', SRC_TRK='Content Tracker';
+
+/* ---------- Normalise each file type ---------- */
+function normForm(r){
+  return {...r,
+    'Page Title':(r['Page Title']||'').trim()||'(untitled request)',
+    Platform:(r['Platform']||'').trim()||'(blank)',
+    _bu:normBU(r['Business Unit']),
+    _assignees:parseAssignees(r['Assigned To']),
+    _series:seriesOf(r['Page Title']),
+    _src:SRC_FORM};
+}
+function normTracker(rows){
+  const dates=rows.map(r=>parseDate(r['Target Date of Publication']));
+  const recs=[];let inferred=0,noDate=0,published=0;
+  rows.forEach((r,i)=>{
+    const title=(r['Title']||'').replace(/\s+/g,' ').trim();
+    if(!title) return;
+    const stRaw=(r['Status']||'').trim();
+    const isPub=stRaw.toLowerCase()==='published';
+    let d=dates[i];
+    if(!d&&stRaw){ // blank date sitting between two rows with the same date -> same day
+      let p=null,n=null;
+      for(let j=i-1;j>=0&&j>=i-3&&!p;j--) p=dates[j];
+      for(let j=i+1;j<dates.length&&j<=i+3&&!n;j++) n=dates[j];
+      if(p&&n&&p.getTime()===n.getTime()){d=p;inferred++;}
+    }
+    if(!d) d=parseDate(r['Actual Date of Publication']);
+    if(!d){ if(isPub) noDate++; return; }
+    const ds=mdy(d);
+    if(isPub) published++;
+    recs.push({'Page Title':title,'Platform':'Wealth Insights','Request Type':'Tracker (legacy)',
+      'Status':isPub?'Completed':(stRaw||'(blank)'),
+      'Target Published Date':ds,'Created':ds,'Modified':ds,
+      'Business Unit':'(Tracker history)','Assigned To':'',
+      _bu:'(Tracker history)',_assignees:['(Tracker history)'],_series:seriesOf(title),_src:SRC_TRK});
+  });
+  return {recs,inferred,noDate,published};
+}
+
+/* ---------- Upload ---------- */
+const drop=$('drop'),fileIn=$('file'),addIn=$('addFile');
+drop.onclick=()=>fileIn.click();
+['dragover','dragenter'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',ev=>{if(ev.dataTransfer.files.length) loadFiles([...ev.dataTransfer.files]);});
+fileIn.onchange=()=>{if(fileIn.files.length) loadFiles([...fileIn.files]);fileIn.value='';};
+addIn.onchange=()=>{if(addIn.files.length) loadFiles([...addIn.files]);addIn.value='';};
+
+async function loadFiles(list){
+  const problems=[];
+  for(const f of list){
+    try{
+      const rows=parseCSV(decodeBuf(await f.arrayBuffer()));
+      const h=Object.keys(rows[0]||{});
+      if(h.includes('Page Title')&&h.includes('Status')){
+        SRC.form=rows.filter(r=>(r['Status']||'').trim()||(r['Target Published Date']||'').trim()).map(normForm);
+        INFO.form={name:f.name};
+      }else if(h.includes('Title')&&h.includes('Target Date of Publication')){
+        const t=normTracker(rows);
+        SRC.tracker=t.recs;
+        INFO.tracker={name:f.name,inferred:t.inferred,noDate:t.noDate};
+      }else problems.push(`"${f.name}" was not recognised (expected the Website Request Form or the Content Tracker CSV).`);
+    }catch(e){problems.push(`Could not read "${f.name}": ${e.message}`);}
+  }
+  if(problems.length) alert(problems.join('\n'));
+  DATA=SRC.form.concat(SRC.tracker);
+  if(!DATA.length) return;
+  const first=!appReady;
+  if(first){
+    $('upload').classList.add('hidden');$('app').classList.remove('hidden');
+    ['btnNew','btnCsv','btnPrint'].forEach(i=>$(i).style.display='');
+    $('dateField').innerHTML=['Target Published Date','Created','Modified'].map(f=>`<option>${f}</option>`).join('');
+    ['dateField','fBU','fAssignee','aFrom','aTo','bFrom','bTo'].forEach(id=>$(id).onchange=render);
+    $('dateField').onchange=()=>{updateRange();preset('ytd');};
+    $('fSearch').oninput=render;
+    appReady=true;
+  }
+  buildFilters(first);
+  updateRange();
+  renderSources();
+  if(first) preset('ytd'); else render();
+}
+
+function resetAll(){
+  SRC.form=[];SRC.tracker=[];INFO.form=INFO.tracker=null;DATA=[];appReady=false;
+  $('app').classList.add('hidden');$('upload').classList.remove('hidden');
+  ['btnNew','btnCsv','btnPrint'].forEach(i=>$(i).style.display='none');
+}
+
+/* ---------- Filters ---------- */
+function uniq(f){return [...new Set(DATA.map(f))].sort();}
+const checked=el=>[...el.querySelectorAll('input:checked')].map(i=>i.value);
+function chipGroup(el,values,keep,onchange){
+  el.innerHTML='';
+  values.forEach(v=>{
+    const l=document.createElement('label');l.className='chip';
+    l.style.margin=0;l.style.color='var(--text)';l.style.fontWeight=400;
+    const c=document.createElement('input');c.type='checkbox';c.value=v;c.checked=keep(v);
+    l.classList.toggle('on',c.checked);
+    c.onchange=()=>{l.classList.toggle('on',c.checked);onchange();};
+    l.append(c,v);el.append(l);
+  });
+}
+// on first load: everything ticked (Status = Completed only). Later: keep choices, tick newly appearing values.
+function buildFilters(first){
+  const grp=(id,values,firstKeep)=>{
+    const el=$(id);
+    const prevOn=new Set(checked(el)),prevAll=new Set([...el.querySelectorAll('input')].map(i=>i.value));
+    chipGroup(el,values,v=>first?firstKeep(v):(prevOn.has(v)||!prevAll.has(v)),render);
+  };
+  grp('fPlatform',uniq(r=>r.Platform),()=>true);
+  grp('fSource',uniq(r=>r._src),()=>true);
+  grp('fType',uniq(r=>r['Request Type']||'(blank)'),()=>true);
+  const statuses=uniq(r=>r.Status||'(blank)');
+  grp('fStatus',statuses,v=>statuses.includes('Completed')?v==='Completed':true);
+  const bu=$('fBU').value,as=$('fAssignee').value;
+  $('fBU').innerHTML='<option value="">All</option>'+uniq(r=>r._bu).map(v=>`<option>${esc(v)}</option>`).join('');
+  const names=[...new Set(DATA.flatMap(r=>r._assignees))].sort();
+  $('fAssignee').innerHTML='<option value="">All</option>'+names.map(v=>`<option>${esc(v)}</option>`).join('');
+  $('fBU').value=bu;$('fAssignee').value=as;
+}
+
+function dateOf(r){return parseDate(r[$('dateField').value]);}
+function updateRange(){
+  const ds=DATA.map(dateOf).filter(Boolean).sort((a,b)=>a-b);
+  window._min=ds[0];window._max=ds[ds.length-1];
+  $('dataRange').textContent=ds.length?`Combined data in "${$('dateField').value}" runs from ${fmtD(ds[0])} to ${fmtD(ds[ds.length-1])} (${ds.length.toLocaleString()} rows).`:'No valid dates found in this field.';
+}
+
+/* ---------- Files loaded / completed check (ignores filters) ---------- */
+function renderSources(){
+  const tgt=r=>parseDate(r['Target Published Date']);
+  const stat=(rows)=>{
+    const ds=rows.map(tgt).filter(Boolean).sort((a,b)=>a-b);
+    const comp=rows.filter(r=>r.Status==='Completed').length;
+    return {n:rows.length,comp,from:ds[0],to:ds[ds.length-1]};
+  };
+  const lines=[];let total=0;
+  const row=(label,name,s,extra)=>`<tr><td>${label}<br><small style="color:var(--muted)">${esc(name)}</small></td>
+    <td>${s.n.toLocaleString()}</td><td><b>${s.comp.toLocaleString()}</b></td>
+    <td style="text-align:left">${s.from?fmtD(s.from)+' – '+fmtD(s.to):'–'}${extra||''}</td></tr>`;
+  let warn='';
+  const f=stat(SRC.form),t=stat(SRC.tracker);
+  let html='<table><thead><tr><th>File</th><th>Rows</th><th>Completed / Published</th><th style="text-align:left">Target date coverage</th></tr></thead><tbody>';
+  if(INFO.form){html+=row('Request Form',INFO.form.name,f);total+=f.comp;}
+  else html+=`<tr><td colspan="4" style="color:var(--muted)">Request Form not loaded yet</td></tr>`;
+  if(INFO.tracker){
+    let ex='';
+    if(INFO.tracker.inferred) ex+=`<br><small style="color:var(--muted)">${INFO.tracker.inferred} item(s) with a blank date were placed on the date of the rows around them</small>`;
+    if(INFO.tracker.noDate) ex+=`<br><small style="color:var(--bad)">${INFO.tracker.noDate} published item(s) skipped: no usable date</small>`;
+    html+=row('Content Tracker (status "Published" counted as Completed)',INFO.tracker.name,t,ex);total+=t.comp;
+  }else html+=`<tr><td colspan="4" style="color:var(--muted)">Content Tracker not loaded yet</td></tr>`;
+  html+=`<tr style="font-weight:700"><td>Total Completed from both files</td><td></td><td>${total.toLocaleString()}</td><td></td></tr></tbody></table>`;
+  if(INFO.form&&INFO.tracker&&f.from&&t.to&&f.from<=t.to)
+    warn=`<div class="note" style="margin-top:10px">⚠ The two files cover overlapping dates (${fmtD(f.from)} to ${fmtD(t.to)}), so some items may be counted twice.</div>`;
+  $('srcInfo').innerHTML=html+warn;
+}
+
+/* ---------- Presets ---------- */
+function setP(a1,a2,b1,b2){$('aFrom').value=iso(a1);$('aTo').value=iso(a2);$('bFrom').value=iso(b1);$('bTo').value=iso(b2);render();}
+function preset(k){
+  const end=window._max||new Date(), y=end.getFullYear(), m=end.getMonth();
+  if(k==='ytd'){
+    setP(new Date(y,0,1),end,new Date(y-1,0,1),new Date(y-1,end.getMonth(),end.getDate()));
+  }else if(k==='fullyear'){
+    setP(new Date(y,0,1),new Date(y,11,31),new Date(y-1,0,1),new Date(y-1,11,31));
+  }else if(k==='month'){
+    setP(new Date(y,m,1),new Date(y,m+1,0),new Date(y,m-1,1),new Date(y,m,0));
+  }else if(k==='quarter'){
+    const q=Math.floor(m/3)*3;
+    setP(new Date(y,q,1),new Date(y,q+3,0),new Date(y,q-3,1),new Date(y,q,0));
+  }else if(k==='same_month_ly'){
+    setP(new Date(y,m,1),new Date(y,m+1,0),new Date(y-1,m,1),new Date(y-1,m+1,0));
+  }
+}
+
+/* ---------- Filtering & aggregation ---------- */
+function baseFilter(){
+  const st=checked($('fStatus')),ty=checked($('fType')),pl=checked($('fPlatform')),sr=checked($('fSource')),
+        bu=$('fBU').value,as=$('fAssignee').value,q=$('fSearch').value.trim().toLowerCase();
+  return DATA.filter(r=>
+    st.includes(r.Status||'(blank)')&&ty.includes(r['Request Type']||'(blank)')&&
+    pl.includes(r.Platform)&&sr.includes(r._src)&&
+    (!bu||r._bu===bu)&&(!as||r._assignees.includes(as))&&
+    (!q||(r['Page Title']||'').toLowerCase().includes(q)));
+}
+function inRange(rows,from,to){
+  if(!from||!to) return [];
+  const f=fromIso(from),t=fromIso(to);
+  return rows.filter(r=>{const d=dateOf(r);return d&&d>=f&&d<=t;});
+}
+function countBy(rows,keyFn,multi){
+  const m={};
+  rows.forEach(r=>{(multi?keyFn(r):[keyFn(r)]).forEach(k=>m[k]=(m[k]||0)+1);});
+  return m;
+}
+function deltaHTML(a,b){
+  if(b===0&&a===0) return '<span class="delta flat">–</span>';
+  if(b===0) return '<span class="delta up">▲ new</span>';
+  const p=(a-b)/b*100, cls=p>0?'up':p<0?'down':'flat', ar=p>0?'▲':p<0?'▼':'■';
+  return `<span class="delta ${cls}">${ar} ${Math.abs(p).toFixed(1)}%</span>`;
+}
+
+/* ---------- Render ---------- */
+function render(){
+  if(!DATA.length) return;
+  const base=baseFilter();
+  const A=inRange(base,$('aFrom').value,$('aTo').value);
+  const B=inRange(base,$('bFrom').value,$('bTo').value);
+  const aF=$('aFrom').value,aT=$('aTo').value,bF=$('bFrom').value,bT=$('bTo').value;
+  const aLabel=aF&&aT?`${fmtD(fromIso(aF))} – ${fmtD(fromIso(aT))}`:'Period A';
+  const bLabel=bF&&bT?`${fmtD(fromIso(bF))} – ${fmtD(fromIso(bT))}`:'Period B';
+
+  let w='';
+  if(window._min&&bF&&fromIso(bF)<window._min)
+    w+=`<div class="note">⚠ Period B starts before the earliest record (${fmtD(window._min)}), so it is only partly covered by the loaded files.</div>`;
+  if(window._max&&aT&&fromIso(aT)>window._max)
+    w+=`<div class="note">ℹ Period A ends after the latest record (${fmtD(window._max)}).</div>`;
+  if(!INFO.tracker&&bF&&fromIso(bF)<new Date(2025,3,14))
+    w+=`<div class="note">ℹ Load the Content Tracker CSV to include items published before Apr 14, 2025.</div>`;
+  $('warn').innerHTML=w;
+
+  const days=(f,t)=>f&&t?Math.round((fromIso(t)-fromIso(f))/864e5)+1:0;
+  const perDay=(n,d)=>d?(n/d):0;
+  const uniqueTitles=rows=>new Set(rows.map(r=>(r['Page Title']||'').trim().toLowerCase())).size;
+  const fromForm=rows=>rows.filter(r=>r._src===SRC_FORM).length,fromTrk=rows=>rows.filter(r=>r._src===SRC_TRK).length;
+  const kp=[
+    ['Total published',A.length,B.length],
+    ['…from Request Form',fromForm(A),fromForm(B)],
+    ['…from Content Tracker',fromTrk(A),fromTrk(B)],
+    ['Unique page titles',uniqueTitles(A),uniqueTitles(B)],
+    ['Avg per day',perDay(A.length,days(aF,aT)),perDay(B.length,days(bF,bT)),1],
+  ];
+  $('kpis').innerHTML=kp.map(([l,a,b,dec])=>{
+    const f=v=>dec?v.toFixed(2):v.toLocaleString();
+    return `<div class="kpi"><div class="l">${l}</div>
+      <div class="v"><span class="a" title="Period A">${f(a)}</span><span class="b" title="Period B">${f(b)}</span></div>
+      <div>${deltaHTML(a,b)} <small style="color:var(--muted)">A vs B</small></div></div>`;
+  }).join('')+`<div class="kpi" style="grid-column:1/-1;font-size:12px;color:var(--muted)">
+    <span style="color:var(--a);font-weight:700">■ A</span> ${aLabel} &nbsp; 
+    <span style="color:var(--b);font-weight:700">■ B</span> ${bLabel}</div>`;
+
+  const monthsIn=(f,t)=>{
+    if(!f||!t) return [];
+    const s=fromIso(f),e=fromIso(t),out=[];
+    let d=new Date(s.getFullYear(),s.getMonth(),1);
+    while(d<=e){out.push(new Date(d));d.setMonth(d.getMonth()+1);}
+    return out;
+  };
+  const mA=monthsIn(aF,aT),mB=monthsIn(bF,bT),n=Math.max(mA.length,mB.length);
+  const bucket=(rows,months)=>months.map(m=>rows.filter(r=>{const d=dateOf(r);return d.getFullYear()===m.getFullYear()&&d.getMonth()===m.getMonth();}).length);
+  const dA=bucket(A,mA),dB=bucket(B,mB);
+  const sameYearLabels=n&&mA.length===mB.length&&mA.every((m,i)=>m.getMonth()===mB[i].getMonth());
+  const labels=Array.from({length:n},(_,i)=>{
+    if(sameYearLabels) return MON[mA[i].getMonth()];
+    const x=mA[i]?`${MON[mA[i].getMonth()]} ${String(mA[i].getFullYear()).slice(2)}`:'';
+    const y=mB[i]?`${MON[mB[i].getMonth()]} ${String(mB[i].getFullYear()).slice(2)}`:'';
+    return x+' / '+y;
+  });
+  const css=getComputedStyle(document.documentElement);
+  const ca=css.getPropertyValue('--a').trim(),cb=css.getPropertyValue('--b').trim(),tc=css.getPropertyValue('--muted').trim(),gl=css.getPropertyValue('--line').trim();
+  if(chart) chart.destroy();
+  chart=new Chart($('trend'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'A: '+aLabel,data:dA,backgroundColor:ca,borderRadius:4},
+      {label:'B: '+bLabel,data:dB,backgroundColor:cb,borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:tc}}},
+      scales:{x:{ticks:{color:tc},grid:{display:false}},y:{beginAtZero:true,ticks:{color:tc,precision:0},grid:{color:gl}}}}
+  });
+
+  const tbl=(title,a,b)=>{
+    const keys=[...new Set([...Object.keys(a),...Object.keys(b)])].sort((x,y)=>((b[y]||0)+(a[y]||0))-((b[x]||0)+(a[x]||0)));
+    const mx=Math.max(1,...keys.map(k=>Math.max(a[k]||0,b[k]||0)));
+    return `<div><table><thead><tr><th>${title}</th><th>A</th><th>B</th><th>Change</th></tr></thead><tbody>`+
+      keys.map(k=>`<tr><td>${esc(k)}<br><span class="bar" style="width:${(a[k]||0)/mx*100}%"></span><br><span class="bar b" style="width:${(b[k]||0)/mx*100}%"></span></td>
+        <td>${a[k]||0}</td><td>${b[k]||0}</td><td>${deltaHTML(a[k]||0,b[k]||0)}</td></tr>`).join('')+
+      (keys.length?'':'<tr><td colspan="4" style="color:var(--muted)">No data</td></tr>')+
+      '</tbody></table></div>';
+  };
+  const ty=r=>r['Request Type']||'(blank)';
+  $('tables').innerHTML=
+    tbl('Platform',countBy(A,r=>r.Platform),countBy(B,r=>r.Platform))+
+    tbl('Source file',countBy(A,r=>r._src),countBy(B,r=>r._src))+
+    tbl('Request Type',countBy(A,ty),countBy(B,ty))+
+    tbl('Business Unit',countBy(A,r=>r._bu),countBy(B,r=>r._bu))+
+    tbl('Assigned To (per person)',countBy(A,r=>r._assignees,1),countBy(B,r=>r._assignees,1))+
+    tbl('Status',countBy(A,r=>r.Status||'(blank)'),countBy(B,r=>r.Status||'(blank)'));
+  $('series').innerHTML=tbl('Series',countBy(A,r=>r._series),countBy(B,r=>r._series));
+
+  const rec=[...A].sort((x,y)=>dateOf(y)-dateOf(x));
+  $('recCount').textContent=`(${rec.length.toLocaleString()} rows)`;
+  $('records').innerHTML='<thead><tr><th>Date</th><th>Page Title</th><th>Platform</th><th>Source</th><th>Type</th><th>Assigned</th><th>Status</th></tr></thead><tbody>'+
+    rec.slice(0,500).map(r=>`<tr><td style="white-space:nowrap">${fmtD(dateOf(r))}</td><td style="text-align:left">${esc(r['Page Title'])}</td><td>${esc(r.Platform)}</td><td>${esc(r._src)}</td><td>${esc(ty(r))}</td><td>${esc(r._assignees.join(', '))}</td><td>${esc(r.Status)}</td></tr>`).join('')+
+    (rec.length>500?`<tr><td colspan="7" style="color:var(--muted)">Showing first 500 of ${rec.length}. Use Export for the summary.</td></tr>`:'')+'</tbody>';
+
+  lastSummary={aLabel,bLabel,kp,
+    plat:[countBy(A,r=>r.Platform),countBy(B,r=>r.Platform)],
+    srcs:[countBy(A,r=>r._src),countBy(B,r=>r._src)],
+    type:[countBy(A,ty),countBy(B,ty)],bu:[countBy(A,r=>r._bu),countBy(B,r=>r._bu)],
+    asg:[countBy(A,r=>r._assignees,1),countBy(B,r=>r._assignees,1)],
+    ser:[countBy(A,r=>r._series),countBy(B,r=>r._series)]};
+}
+
+/* ---------- Export ---------- */
+function exportCsv(){
+  if(!lastSummary) return;
+  const s=lastSummary,out=[['Section','Metric','Period A: '+s.aLabel,'Period B: '+s.bLabel,'Change %']];
+  const pct=(a,b)=>b?((a-b)/b*100).toFixed(1)+'%':'';
+  s.kp.forEach(([l,a,b])=>out.push(['Summary',l,a,b,pct(a,b)]));
+  [['Platform',s.plat],['Source file',s.srcs],['Request Type',s.type],['Business Unit',s.bu],['Assigned To',s.asg],['Series',s.ser]].forEach(([n,[a,b]])=>{
+    [...new Set([...Object.keys(a),...Object.keys(b)])].forEach(k=>out.push([n,k,a[k]||0,b[k]||0,pct(a[k]||0,b[k]||0)]));
+  });
+  const csv=out.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));
+  a.download='website_request_comparison.csv';a.click();
+}
+</script>
+</body>
+</html>
